@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, Profile, can } from './supabase'
 import { Btn, HomeBtn } from './ui'
 import { confirmDialog, toast } from './feedback'
 import { uid } from './lib'
 import EntryHistory, { Entry } from './EntryHistory'
+import { SORTS, SortId, PAGE, readSort, saveSort, sorters, nextBox } from './stockList'
 
 // Stock flow: new drinks are put into the STORE here first. Then "Issue to counter" moves part of it to the counter,
 // which is what the waiters sell from. Quantities only; use Purchasing when the prices paid must be recorded.
@@ -12,26 +13,7 @@ type Row = { product_id: string; name: string; category: string | null; base_uni
 const input = 'h-12 rounded-lg border border-slate-500 bg-slate-900 px-3 text-lg'
 const n = (x: number) => Number(x).toLocaleString('en-KE', { maximumFractionDigits: 3 })
 
-// Sorting. Typing a quantity never re-orders the list (rows must not jump under the finger).
-const SORTS = [
-  ['az', 'A to Z'],
-  ['counter_low', 'Counter: lowest first'],
-  ['store_low', 'Store: lowest first'],
-  ['store_high', 'Store: highest first'],
-  ['category', 'By category'],
-] as const
-type SortId = typeof SORTS[number][0]
 const SORT_KEY = 'issue-to-store-sort'
-const readSort = (): SortId => { try { const v = localStorage.getItem(SORT_KEY); return SORTS.some(s => s[0] === v) ? v as SortId : 'az' } catch { return 'az' } }
-const PAGE = 40                       // rows drawn at a time; more are added as you scroll
-const byName = (a: Row, b: Row) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })
-const sorters: Record<SortId, (a: Row, b: Row) => number> = {
-  az: byName,
-  counter_low: (a, b) => Number(a.counter_qty) - Number(b.counter_qty) || byName(a, b),
-  store_low: (a, b) => Number(a.store_qty) - Number(b.store_qty) || byName(a, b),
-  store_high: (a, b) => Number(b.store_qty) - Number(a.store_qty) || byName(a, b),
-  category: (a, b) => (a.category ?? '\uffff').localeCompare(b.category ?? '\uffff', 'en', { sensitivity: 'base' }) || byName(a, b),
-}
 
 export default function IssueToStore({ profile, onDone }: { profile: Profile; onDone: () => void }) {
   const [tab, setTab] = useState<'issue' | 'history'>('issue')
@@ -41,7 +23,7 @@ export default function IssueToStore({ profile, onDone }: { profile: Profile; on
   const [q, setQ] = useState('')          // the search that is applied
   const [draft, setDraft] = useState('')   // what is typed in the box
   const [cat, setCat] = useState('')
-  const [sort, setSort] = useState<SortId>(readSort)
+  const [sort, setSort] = useState<SortId>(() => readSort(SORT_KEY))
   const [onlyEntered, setOnlyEntered] = useState(false)
   const [limit, setLimit] = useState(PAGE)
   const [fixOpen, setFixOpen] = useState(false)
@@ -82,15 +64,7 @@ export default function IssueToStore({ profile, onDone }: { profile: Profile; on
     io.observe(el)
     return () => io.disconnect()
   }, [limit, shown.length, tab])
-  const chooseSort = (v: SortId) => { setSort(v); try { localStorage.setItem(SORT_KEY, v) } catch { /* not remembered */ } }
-  // Enter in a quantity box jumps to the next drink, so a whole delivery can be typed without touching the screen
-  const nextBox = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
-    const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-qty]'))
-    const i = all.indexOf(e.currentTarget)
-    if (all[i + 1]) { all[i + 1].focus(); all[i + 1].scrollIntoView({ block: 'center' }) } else e.currentTarget.blur()
-  }
+  const chooseSort = (v: SortId) => { setSort(v); saveSort(SORT_KEY, v) }
 
   const recent = history.filter(h => Date.now() - new Date(h.at).getTime() < 24 * 3600 * 1000 && canEdit(h))
   const lines = rows.filter(r => Number(qty[r.product_id]) > 0)
