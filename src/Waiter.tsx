@@ -118,9 +118,12 @@ function OrderScreen({ profile, target, products, counter, onBack, onSent, onSav
   const [state, setState] = useState<Draft['state']>(initial?.state ?? 'editing')
   const key = useRef(initial?.key ?? uid())
   const MINE = '★ Mine'
+  // A counted bar drink with nothing on the counter is hidden from the grid. Unknown stock (offline) and kitchen/choma items stay visible.
+  const outOfStock = (id: string) => { const h = counter?.get(id); return h !== undefined && h <= 0 }
+  const sellable = useMemo(() => products.filter(p => { const h = counter?.get(p.id); return h === undefined || h > 0 }), [products, counter])
   const freq = useMemo(() => loadFreq(profile.id), [profile.id])      // this waiter's most-used products, counted on this device
   const topIds = useMemo(() => Object.entries(freq).sort((a, b) => b[1] - a[1]).map(e => e[0])
-    .filter(id => products.some(p => p.id === id)).slice(0, 12), [freq, products])
+    .filter(id => sellable.some(p => p.id === id)).slice(0, 12), [freq, sellable])
   const [cat, setCat] = useState(topIds.length >= 4 ? MINE : 'All')
   const [q, setQ] = useState('')
   const [noteFor, setNoteFor] = useState<string | null>(null)
@@ -129,11 +132,13 @@ function OrderScreen({ profile, target, products, counter, onBack, onSent, onSav
   const [saved, setSaved] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)      // phones: the order is a full-screen sheet opened from the bottom bar
 
-  const cats = useMemo(() => [...(topIds.length >= 4 ? [MINE] : []), 'All', ...Array.from(new Set(products.map(p => p.category?.name ?? 'Other')))], [products, topIds])
+  const cats = useMemo(() => [...(topIds.length >= 4 ? [MINE] : []), 'All', ...Array.from(new Set(sellable.map(p => p.category?.name ?? 'Other')))], [sellable, topIds])
+  const activeCat = cats.includes(cat) ? cat : 'All'          // the chosen category may have just sold out completely
   const query = q.trim().toLowerCase()
-  const shown = query ? products.filter(p => p.name.toLowerCase().includes(query))
-    : cat === MINE ? topIds.map(id => products.find(p => p.id === id)!)
-    : products.filter(p => cat === 'All' || (p.category?.name ?? 'Other') === cat)
+  const shown = query ? sellable.filter(p => p.name.toLowerCase().includes(query))
+    : activeCat === MINE ? topIds.map(id => sellable.find(p => p.id === id)!)
+    : sellable.filter(p => activeCat === 'All' || (p.category?.name ?? 'Other') === activeCat)
+  const hiddenMatches = query ? products.filter(p => outOfStock(p.id) && p.name.toLowerCase().includes(query)).length : 0
   const inCart = new Map(lines.map(l => [l.product_id, l.qty]))
   const onCounter = (id: string) => counter?.get(id)              // undefined = not a counted drink, or stock unknown
   const shortLines = lines.filter(l => { const h = onCounter(l.product_id); return h !== undefined && l.qty > Math.max(0, h) })
@@ -209,7 +214,7 @@ function OrderScreen({ profile, target, products, counter, onBack, onSent, onSav
         <Btn kind="ghost" onClick={onBack} className="!h-[3.75rem] max-md:!h-11 max-md:shrink-0 max-md:whitespace-nowrap max-md:!px-4 max-md:!text-base">← Tables</Btn>
         {cats.map(c => (
           <button key={c} onClick={() => { setCat(c); setQ('') }}
-            className={`${btn} max-md:!h-11 max-md:!w-auto max-md:shrink-0 max-md:whitespace-nowrap max-md:!px-4 max-md:!text-base ${cat === c && !query ? 'bg-amber-500 text-on-accent' : 'bg-slate-700'}`}>{c}</button>
+            className={`${btn} max-md:!h-11 max-md:!w-auto max-md:shrink-0 max-md:whitespace-nowrap max-md:!px-4 max-md:!text-base ${activeCat === c && !query ? 'bg-amber-500 text-on-accent' : 'bg-slate-700'}`}>{c}</button>
         ))}
       </div>
 
@@ -223,6 +228,7 @@ function OrderScreen({ profile, target, products, counter, onBack, onSent, onSav
         </div>
         <div className="grid-products min-h-0 flex-1 overflow-y-auto">
           {shown.length === 0 && <div className="col-span-full pt-8 text-center text-xl text-slate-400">{query ? `No products match "${q.trim()}"` : 'No products here yet'}</div>}
+          {query && hiddenMatches > 0 && <div className="col-span-full pt-2 text-center text-base text-slate-400">{hiddenMatches} matching drink{hiddenMatches === 1 ? ' is' : 's are'} out of stock on the counter.</div>}
           {shown.map(p => {
             const n = inCart.get(p.id) ?? 0
             return (
@@ -230,8 +236,6 @@ function OrderScreen({ profile, target, products, counter, onBack, onSent, onSav
                 className={`relative rounded-xl bg-slate-700 p-2 text-left transition-transform active:scale-[0.97] active:bg-slate-500 ${n ? 'ring-2 ring-amber-500' : ''}`}>
                 <div className="line-clamp-2 pr-6 text-lg font-semibold leading-tight">{p.name}</div>
                 <div className="text-amber-400">{kes(p.selling_price)}</div>
-                {(() => { const h = onCounter(p.id); return h !== undefined && h <= 0
-                  ? <div className="mt-0.5 inline-block rounded bg-red-700 px-1.5 text-sm font-semibold text-white">None on counter</div> : null })()}
                 {n > 0 && <span className="absolute right-1.5 top-1.5 flex h-7 min-w-[1.75rem] items-center justify-center rounded-full bg-amber-500 px-1.5 text-sm font-bold text-on-accent">{n}</span>}
               </button>
             )
