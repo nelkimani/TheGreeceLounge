@@ -8,6 +8,7 @@ import { uid } from './lib'
 // An edit never rewrites history: it adds a correction for the difference, and the row then shows "was <original>".
 export type Entry = { id: string; at: string; product: string; qty: number; original_qty: number; base_unit: string; by: string | null; note: string | null; edited: boolean }
 const n = (x: number) => Number(x).toLocaleString('en-KE', { maximumFractionDigits: 3 })
+const REASONS = ['Typing mistake', 'Wrong drink', 'Miscounted', 'Supplier short']
 const input = 'h-12 rounded-lg border border-slate-500 bg-slate-900 px-3 text-lg'
 
 // canEdit: true for a manager (any entry), or a function deciding per entry (the person who made it, same day).
@@ -45,12 +46,20 @@ export default function EntryHistory({ rows, canEdit, empty, onChanged }: { rows
             {mayEdit(h) && open !== h.id && <Btn kind="ghost" className="!h-11 !text-base" onClick={() => start(h)}>Edit</Btn>}
           </div>
           {open === h.id && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-700 pt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-700 pt-3"
+                 onKeyDown={e => { if (e.key === 'Escape') setOpen(null) }}>
               <label className="text-base text-slate-300">New quantity
-                <input className={input + ' ml-2 w-28'} type="number" inputMode="decimal" min="0" value={qty} onChange={e => setQty(e.target.value)} /></label>
-              <input className={input + ' min-w-0 flex-1 md:max-w-sm'} placeholder="Why? (required)" value={why} onChange={e => setWhy(e.target.value)} />
+                <input className={input + ' ml-2 w-28'} type="number" inputMode="decimal" min="0" value={qty} autoFocus
+                       onFocus={e => e.currentTarget.select()} onChange={e => setQty(e.target.value)} /></label>
+              <input className={input + ' min-w-0 flex-1 md:max-w-sm'} placeholder="Why? (required)" value={why} onChange={e => setWhy(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter' && !(busy || qty === '' || Number(qty) < 0 || Number(qty) === Number(h.qty) || !why.trim())) save(h) }} />
               <Btn onClick={() => save(h)} disabled={busy || qty === '' || Number(qty) < 0 || Number(qty) === Number(h.qty) || !why.trim()}>{busy ? 'Saving…' : 'Save'}</Btn>
               <Btn kind="ghost" onClick={() => setOpen(null)}>Cancel</Btn>
+              <div className="flex basis-full flex-wrap gap-2" role="group" aria-label="Quick reasons">
+                {REASONS.map(r => (
+                  <button key={r} type="button" onClick={() => setWhy(r)} aria-pressed={why === r}
+                    className={`h-10 rounded-full px-3 text-base ${why === r ? 'bg-amber-500 font-semibold text-on-accent' : 'bg-slate-700'}`}>{r}</button>))}
+              </div>
               <div className="basis-full text-sm text-slate-400">Enter 0 to cancel this entry. The stock moves by the difference only, and the old figure stays on record.</div>
               {err && <div className="basis-full rounded-lg bg-red-700 p-2 text-base font-semibold">{err}</div>}
             </div>)}
