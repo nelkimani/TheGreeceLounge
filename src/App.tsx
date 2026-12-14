@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase, TERMINAL_CODE, Profile } from './supabase'
+import { supabase, TERMINAL_CODE, Profile, can } from './supabase'
 import { Btn, TopBar } from './ui'
 import Login from './Login'
 import StaffAdmin from './StaffAdmin'
@@ -127,7 +127,7 @@ export default function App() {
       {view === 'home' && homeScreen(p)}
       {view === 'waiter' && <Waiter profile={p} onDone={home} onLock={lock} />}
       {view === 'myorders' && <MyOrders profile={p} onDone={home} />}
-      {view === 'mysales' && <MySales profile={p} onDone={home} />}
+      {view === 'mysales' && can(p, 'close.approve') && <MySales profile={p} onDone={home} />}
       {view === 'waitersales' && <WaiterSales profile={p} onDone={home} />}
       {view === 'stock' && <BarStock profile={p} onDone={home} />}
       {view === 'approvals' && <Approvals onDone={home} />}
