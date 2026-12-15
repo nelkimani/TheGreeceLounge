@@ -126,7 +126,7 @@ export default function App() {
     <>
       {view === 'home' && homeScreen(p)}
       {view === 'waiter' && <Waiter profile={p} onDone={home} onLock={lock} />}
-      {view === 'myorders' && <MyOrders profile={p} onDone={home} />}
+      {view === 'myorders' && can(p, 'close.approve') && <MyOrders profile={p} onDone={home} />}
       {view === 'mysales' && can(p, 'close.approve') && <MySales profile={p} onDone={home} />}
       {view === 'waitersales' && <WaiterSales profile={p} onDone={home} />}
       {view === 'stock' && <BarStock profile={p} onDone={home} />}

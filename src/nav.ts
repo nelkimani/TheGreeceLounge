@@ -34,7 +34,7 @@ export function navItems(profile: Profile): NavItem[] {
 
   return [
     item('waiter', 'orders', 'Take orders', 'sales', 'work', can(profile, 'tab.open')),
-    item('myorders', 'orders', 'My orders', 'sales', 'work', can(profile, 'tab.open')),
+    item('myorders', 'orders', 'My orders', 'sales', 'work', can(profile, 'close.approve')),   // waiters do not see My orders
     item('mysales', 'reports', 'My sales', 'sales', 'work', can(profile, 'close.approve')),   // waiters do not see their own sales
     item('redeem', 'orders', 'Redeem gate pass', 'sales', 'work', can(profile, 'tab.open')),
     item('gate', 'orders', 'Gate passes', 'sales', 'manage', can(profile, 'close.approve') || can(profile, 'handover.receive')),
